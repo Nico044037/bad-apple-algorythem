@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bad Apple Particle Engine</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#08080c;color:#eee;font-family:Arial,sans-serif;padding:30px 16px}
+.app{max-width:1100px;margin:auto}
+header{margin-bottom:24px}
+h1{font-size:30px;margin:0}
+.subtitle{color:#888;margin-top:8px}
+.panel{background:#111116;border:1px solid #25252e;border-radius:14px;padding:18px;margin-bottom:16px}
+.canvas-container{background:#000;border-radius:10px;overflow:hidden}
+canvas{width:100%;height:auto;display:block;image-rendering:pixelated}
+.status{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:#999}
+.status span{color:#c9a0ff}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+label{font-size:13px;color:#aaa;display:block;margin-bottom:8px}
+input[type=range]{width:100%;accent-color:#a532a3}
+input[type=file]{width:100%;font-size:12px;color:#aaa}
+button{background:#a532a3;border:0;color:white;padding:12px 17px;border-radius:8px;cursor:pointer;font-weight:600}
+button:hover{background:#c04cbd}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.secondary{background:#25252e}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.progress{height:5px;background:#25252e;border-radius:20px;margin-top:14px;overflow:hidden}
+.progress div{height:100%;width:0%;background:#a532a3}
+#message{font-size:13px;color:#999;margin-top:12px;min-height:18px}
+.value{float:right;color:#c9a0ff}
+@media(max-width:600px){h1{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<h1>BAD APPLE <span style="color:#a532a3">/</span> PARTICLE ENGINE</h1>
+<div class="subtitle">Image-driven particle reconstruction engine</div>
+</header>
+
+<div class="panel">
+<div class="canvas-container">
+<canvas id="screen" width="640" height="480"></canvas>
+</div>
+<div class="status">
+<div>Status: <span id="status">Waiting for image</span></div>
+<div>Particles: <span id="particleCount">0</span></div>
+<div>FPS: <span id="fps">0</span></div>
+<div>Video frame: <span id="frame">0</span></div>
+</div>
+<div class="progress"><div id="progressBar"></div></div>
+<div id="message">Select a photograph to begin.</div>
+</div>
+
+<div class="panel">
+<div class="controls">
+<div>
+<label>Source photograph</label>
+<input id="imageInput" type="file" accept="image/*">
+</div>
+<div>
+<label>Particle resolution <span class="value" id="resolutionValue">160</span></label>
+<input id="resolution" type="range" min="60" max="240" value="160" step="10">
+</div>
+<div>
+<label>Jump frequency <span class="value" id="speedValue">0.35</span></label>
+<input id="speed" type="range" min="0.05" max="0.95" value="0.35" step="0.05">
+</div>
+<div>
+<label>Particle size <span class="value" id="sizeValue">2</span></label>
+<input id="size" type="range" min="1" max="5" value="2">
+</div>
+</div>
+
+<div class="actions">
+<button id="loadButton" class="secondary">Download Bad Apple</button>
+<button id="startButton" disabled>Start animation</button>
+<button id="pauseButton" class="secondary" disabled>Pause</button>
+<button id="recordButton" class="secondary" disabled>Record video</button>
+<button id="restartButton" class="secondary" disabled>Restart</button>
+</div>
+</div>
+<video id="reference" muted playsinline></video>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const canvas=$("screen");
+const ctx=canvas.getContext("2d",{alpha:false});
+const reference=$("reference");
+
+let GRID_W=160,GRID_H=120;
+let particles=[],targets=[];
+let imageLoaded=false,videoLoaded=false;
+let running=false,paused=false,recording=false;
+let recorder=null,recordedChunks=[];
+let animationId=null,lastFrame=-1;
+let lastFpsTime=performance.now(),fpsFrames=0;
+let jumpCounter=0;
+
+function status(text){$("status").textContent=text}
+function message(text){$("message").textContent=text}
+
+$("resolution").oninput=e=>$("resolutionValue").textContent=e.target.value;
+$("speed").oninput=e=>$("speedValue").textContent=e.target.value;
+$("size").oninput=e=>$("sizeValue").textContent=e.target.value;
+
+const VIDEO_URL="https://raw.githubusercontent.com/Felixoofed/badapple-frames/main/badapple.mp4";
+
+async function loadVideo(){
+if(videoLoaded)return true;
+status("Downloading");
+message("Downloading Bad Apple reference video...");
+try{
+const response=await fetch(VIDEO_URL);
+if(!response.ok)throw new Error("HTTP "+response.status);
+const blob=await response.blob();
+reference.src=URL.createObjectURL(blob);
+await new Promise((resolve,reject)=>{
+reference.onloadedmetadata=resolve;
+reference.onerror=reject;
+});
+videoLoaded=true;
+$("startButton").disabled=!imageLoaded;
+$("loadButton").disabled=true;
+status("Reference ready");
+message("Bad Apple loaded: "+reference.duration.toFixed(2)+" seconds");
+return true;
+}catch(error){
+status("Download failed");
+message("Could not download video: "+error.message);
+return false;
+}
+}
+
+$("loadButton").onclick=loadVideo;
+
+$("imageInput").onchange=async event=>{
+const file=event.target.files[0];
+if(!file)return;
+status("Loading photograph");
+try{
+const bitmap=await createImageBitmap(file);
+const resolution=Number($("resolution").value);
+const aspect=bitmap.height/bitmap.width;
+GRID_W=resolution;
+GRID_H=Math.max(1,Math.min(240,Math.round(resolution*aspect)));
+
+const source=document.createElement("canvas");
+source.width=GRID_W;
+source.height=GRID_H;
+const sourceCtx=source.getContext("2d",{willReadFrequently:true});
+sourceCtx.drawImage(bitmap,0,0,GRID_W,GRID_H);
+const imageData=sourceCtx.getImageData(0,0,GRID_W,GRID_H);
+createParticles(imageData);
+bitmap.close();
+
+imageLoaded=true;
+$("particleCount").textContent=particles.length.toLocaleString();
+$("startButton").disabled=false;
+status("Photograph ready");
+message(particles.length.toLocaleString()+" coloured particles created.");
+drawParticles();
+if(!videoLoaded)await loadVideo();
+$("startButton").disabled=!(imageLoaded&&videoLoaded);
+}catch(error){
+status("Image error");
+message(error.message);
+}
+};
+
+function createParticles(imageData){
+particles=[];
+const data=imageData.data;
+for(let i=0;i<GRID_W*GRID_H;i++){
+const x=i%GRID_W;
+const y=Math.floor(i/GRID_W);
+const offset=i*4;
+particles.push({
+x:Math.random()*GRID_W,
+y:Math.random()*GRID_H,
+tx:x,ty:y,
+color:[data[offset],data[offset+1],data[offset+2]]
+});
+}
+}
+
+function spreadBits(v){
+v=(v|(v<<8))&0x00FF00FF;
+v=(v|(v<<4))&0x0F0F0F0F;
+v=(v|(v<<2))&0x33333333;
+v=(v|(v<<1))&0x55555555;
+return v>>>0;
+}
+
+function morton(x,y){
+x=Math.max(0,Math.min(65535,Math.floor(x*65535/GRID_W)));
+y=Math.max(0,Math.min(65535,Math.floor(y*65535/GRID_H)));
+return(spreadBits(x)|(spreadBits(y)<<1))>>>0;
+}
+
+const analysisCanvas=document.createElement("canvas");
+const analysisCtx=analysisCanvas.getContext("2d",{willReadFrequently:true});
+
+function extractTargets(){
+analysisCanvas.width=GRID_W;
+analysisCanvas.height=GRID_H;
+analysisCtx.drawImage(reference,0,0,GRID_W,GRID_H);
+const data=analysisCtx.getImageData(0,0,GRID_W,GRID_H).data;
+
+let borderSum=0,borderCount=0;
+function sample(x,y){
+const i=(y*GRID_W+x)*4;
+borderSum+=data[i]*.299+data[i+1]*.587+data[i+2]*.114;
+borderCount++;
+}
+for(let x=0;x<GRID_W;x++){sample(x,0);sample(x,GRID_H-1)}
+for(let y=1;y<GRID_H-1;y++){sample(0,y);sample(GRID_W-1,y)}
+
+const darkForeground=borderSum/borderCount>127;
+const candidates=[];
+
+for(let y=0;y<GRID_H;y++){
+for(let x=0;x<GRID_W;x++){
+const i=(y*GRID_W+x)*4;
+const brightness=data[i]*.299+data[i+1]*.587+data[i+2]*.114;
+const foreground=darkForeground?brightness<127:brightness>=127;
+if(foreground)candidates.push([x,y]);
+}
+}
+
+if(!candidates.length){
+for(let y=0;y<GRID_H;y++)
+for(let x=0;x<GRID_W;x++)
+candidates.push([x,y]);
+}
+
+const count=particles.length;
+const result=new Array(count);
+
+for(let i=0;i<count;i++){
+const index=Math.min(candidates.length-1,Math.floor((i+.5)*candidates.length/count));
+const point=candidates[index];
+result[i]={x:point[0]+(Math.random()-.5)*.4,y:point[1]+(Math.random()-.5)*.4};
+}
+return result;
+}
+
+function matchParticles(newTargets){
+const count=particles.length;
+const particleOrder=Array.from({length:count},(_,i)=>i);
+const targetOrder=Array.from({length:count},(_,i)=>i);
+
+const particleKeys=new Uint32Array(count);
+const targetKeys=new Uint32Array(count);
+
+for(let i=0;i<count;i++){
+particleKeys[i]=morton(particles[i].x,particles[i].y);
+targetKeys[i]=morton(newTargets[i].x,newTargets[i].y);
+}
+
+particleOrder.sort((a,b)=>particleKeys[a]-particleKeys[b]);
+targetOrder.sort((a,b)=>targetKeys[a]-targetKeys[b]);
+
+for(let i=0;i<count;i++){
+const particle=particles[particleOrder[i]];
+const target=newTargets[targetOrder[i]];
+particle.tx=target.x;
+particle.ty=target.y;
+}
+}
+
+function updateTargetFrame(){
+const frameNumber=Math.floor(reference.currentTime*30);
+if(frameNumber===lastFrame)return;
+lastFrame=frameNumber;
+targets=extractTargets();
+matchParticles(targets);
+$("frame").textContent=frameNumber;
+$("progressBar").style.width=Math.min(100,reference.currentTime/reference.duration*100)+"%";
+}
+
+function drawParticles(){
+ctx.fillStyle="#000";
+ctx.fillRect(0,0,canvas.width,canvas.height);
+const scaleX=canvas.width/GRID_W;
+const scaleY=canvas.height/GRID_H;
+const size=Number($("size").value);
+for(const p of particles){
+ctx.fillStyle=`rgb(${p.color[0]},${p.color[1]},${p.color[2]})`;
+ctx.fillRect(p.x*scaleX,p.y*scaleY,size*scaleX/2,size*scaleY/2);
+}
+}
+
+function animate(){
+if(!running||paused)return;
+animationId=requestAnimationFrame(animate);
+updateTargetFrame();
+
+const jumpFrequency=Number($("speed").value);
+
+// Higher frequency = more frequent instant jumps.
+// No interpolation or easing is used.
+const jumpInterval=Math.max(1,Math.round(20*(1-jumpFrequency)));
+
+jumpCounter++;
+
+if(jumpCounter>=jumpInterval){
+jumpCounter=0;
+
+for(const p of particles){
+p.x=p.tx;
+p.y=p.ty;
+}
+}
+
+drawParticles();
+
+fpsFrames++;
+const now=performance.now();
+if(now-lastFpsTime>=1000){
+$("fps").textContent=fpsFrames;
+fpsFrames=0;
+lastFpsTime=now;
+}
+
+if(reference.ended){
+running=false;
+$("startButton").disabled=false;
+$("pauseButton").disabled=true;
+status("Animation complete");
+if(recording)stopRecording();
+}
+}
+
+$("startButton").onclick=async()=>{
+if(!imageLoaded||!videoLoaded||running)return;
+reference.currentTime=0;
+lastFrame=-1;
+jumpCounter=0;
+updateTargetFrame();
+running=true;
+paused=false;
+$("startButton").disabled=true;
+$("pauseButton").disabled=false;
+$("restartButton").disabled=false;
+$("recordButton").disabled=false;
+status("Playing Bad Apple");
+try{
+await reference.play();
+animate();
+}catch(error){
+running=false;
+status("Playback error");
+message(error.message);
+}
+};
+
+$("pauseButton").onclick=()=>{
+if(!running)return;
+if(!paused){
+paused=true;
+reference.pause();
+cancelAnimationFrame(animationId);
+$("pauseButton").textContent="Resume";
+status("Paused");
+}else{
+paused=false;
+reference.play();
+$("pauseButton").textContent="Pause";
+status("Playing");
+animate();
+}
+};
+
+$("restartButton").onclick=()=>{
+running=false;
+paused=false;
+cancelAnimationFrame(animationId);
+reference.pause();
+reference.currentTime=0;
+lastFrame=-1;
+jumpCounter=0;
+for(const p of particles){
+p.x=Math.random()*GRID_W;
+p.y=Math.random()*GRID_H;
+}
+targets=[];
+drawParticles();
+$("startButton").disabled=false;
+$("pauseButton").disabled=true;
+status("Ready");
+};
+
+$("recordButton").onclick=()=>{
+if(recording){stopRecording();return}
+if(!canvas.captureStream||typeof MediaRecorder==="undefined"){
+message("Your browser does not support video recording.");
+return;
+}
+const stream=canvas.captureStream(30);
+const mimeTypes=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+const mimeType=mimeTypes.find(type=>MediaRecorder.isTypeSupported(type));
+if(!mimeType){message("No supported recording format found.");return}
+
+recordedChunks=[];
+recorder=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:8000000});
+recorder.ondataavailable=event=>{
+if(event.data.size>0)recordedChunks.push(event.data);
+};
+recorder.onstop=()=>{
+const blob=new Blob(recordedChunks,{type:mimeType});
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;
+a.download="bad_apple_particles.webm";
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),10000);
+message("Recording exported: bad_apple_particles.webm");
+};
+recorder.start(1000);
+recording=true;
+$("recordButton").textContent="Stop recording";
+message("Recording particle animation...");
+};
+
+function stopRecording(){
+if(!recording||!recorder)return;
+recording=false;
+recorder.stop();
+$("recordButton").textContent="Record video";
+}
+
+ctx.fillStyle="#000";
+ctx.fillRect(0,0,canvas.width,canvas.height);
+status("Waiting for image");
+</script>
+</body>
+</html>
