@@ -7,451 +7,239 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:#08080c;color:#eee;font-family:Arial,sans-serif;padding:30px 16px}
-.app{max-width:1100px;margin:auto}
-header{margin-bottom:24px}
-h1{font-size:30px;margin:0}
-.subtitle{color:#888;margin-top:8px}
-.panel{background:#111116;border:1px solid #25252e;border-radius:14px;padding:18px;margin-bottom:16px}
-.canvas-container{background:#000;border-radius:10px;overflow:hidden}
-canvas{width:100%;height:auto;display:block;image-rendering:pixelated}
-.status{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:#999}
-.status span{color:#c9a0ff}
+.app{max-width:1100px;margin:auto}header{margin-bottom:24px}h1{font-size:30px;margin:0}
+.subtitle{color:#888;margin-top:8px}.panel{background:#111116;border:1px solid #25252e;border-radius:14px;padding:18px;margin-bottom:16px}
+.canvas-container{background:#000;border-radius:10px;overflow:hidden}canvas{width:100%;height:auto;display:block;image-rendering:pixelated}
+.status{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:#999}.status span{color:#c9a0ff}
 .controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
-label{font-size:13px;color:#aaa;display:block;margin-bottom:8px}
-input[type=range]{width:100%;accent-color:#a532a3}
-input[type=file]{width:100%;font-size:12px;color:#aaa}
-button{background:#a532a3;border:0;color:white;padding:12px 17px;border-radius:8px;cursor:pointer;font-weight:600}
-button:hover{background:#c04cbd}
-button:disabled{opacity:.35;cursor:not-allowed}
-button.secondary{background:#25252e}
-.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-.progress{height:5px;background:#25252e;border-radius:20px;margin-top:14px;overflow:hidden}
-.progress div{height:100%;width:0%;background:#a532a3}
-#message{font-size:13px;color:#999;margin-top:12px;min-height:18px}
-.value{float:right;color:#c9a0ff}
-@media(max-width:600px){h1{font-size:23px}}
+label{font-size:13px;color:#aaa;display:block;margin-bottom:8px}input[type=range]{width:100%;accent-color:#a532a3}
+input[type=file]{width:100%;font-size:12px;color:#aaa}button{background:#a532a3;border:0;color:white;padding:12px 17px;border-radius:8px;cursor:pointer;font-weight:600}
+button:hover{background:#c04cbd}button:disabled{opacity:.35;cursor:not-allowed}button.secondary{background:#25252e}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.progress{height:5px;background:#25252e;border-radius:20px;margin-top:14px;overflow:hidden}
+.progress div{height:100%;width:0%;background:#a532a3}#message{font-size:13px;color:#999;margin-top:12px;min-height:18px}
+.value{float:right;color:#c9a0ff}@media(max-width:600px){h1{font-size:23px}}
 </style>
 </head>
 <body>
 <div class="app">
-<header>
-<h1>BAD APPLE <span style="color:#a532a3">/</span> PARTICLE ENGINE</h1>
-<div class="subtitle">Image-driven particle reconstruction engine</div>
-</header>
-
+<header><h1>BAD APPLE <span style="color:#a532a3">/</span> PARTICLE ENGINE</h1><div class="subtitle">Preloaded frame engine · instant particle jumps · 120 FPS rendering target</div></header>
 <div class="panel">
-<div class="canvas-container">
-<canvas id="screen" width="640" height="480"></canvas>
-</div>
+<div class="canvas-container"><canvas id="screen" width="640" height="480"></canvas></div>
 <div class="status">
-<div>Status: <span id="status">Waiting for image</span></div>
-<div>Particles: <span id="particleCount">0</span></div>
-<div>FPS: <span id="fps">0</span></div>
-<div>Video frame: <span id="frame">0</span></div>
+<div>Status: <span id="status">Waiting for image</span></div><div>Particles: <span id="particleCount">0</span></div>
+<div>FPS: <span id="fps">0</span></div><div>Video frame: <span id="frame">0</span></div>
+<div>Preloaded: <span id="loaded">0 / 0</span></div>
 </div>
-<div class="progress"><div id="progressBar"></div></div>
-<div id="message">Select a photograph to begin.</div>
+<div class="progress"><div id="progressBar"></div></div><div id="message">Select a photograph to begin.</div>
 </div>
-
 <div class="panel">
 <div class="controls">
-<div>
-<label>Source photograph</label>
-<input id="imageInput" type="file" accept="image/*">
+<div><label>Source photograph</label><input id="imageInput" type="file" accept="image/*"></div>
+<div><label>Particle resolution <span class="value" id="resolutionValue">160</span></label><input id="resolution" type="range" min="60" max="240" value="160" step="10"></div>
+<div><label>Jump frequency <span class="value" id="speedValue">0.35</span></label><input id="speed" type="range" min="0.05" max="0.95" value="0.35" step="0.05"></div>
+<div><label>Particle size <span class="value" id="sizeValue">2</span></label><input id="size" type="range" min="1" max="5" value="2"></div>
 </div>
-<div>
-<label>Particle resolution <span class="value" id="resolutionValue">160</span></label>
-<input id="resolution" type="range" min="60" max="240" value="160" step="10">
-</div>
-<div>
-<label>Jump frequency <span class="value" id="speedValue">0.35</span></label>
-<input id="speed" type="range" min="0.05" max="0.95" value="0.35" step="0.05">
-</div>
-<div>
-<label>Particle size <span class="value" id="sizeValue">2</span></label>
-<input id="size" type="range" min="1" max="5" value="2">
-</div>
-</div>
-
 <div class="actions">
-<button id="loadButton" class="secondary">Download Bad Apple</button>
-<button id="startButton" disabled>Start animation</button>
-<button id="pauseButton" class="secondary" disabled>Pause</button>
-<button id="recordButton" class="secondary" disabled>Record video</button>
+<button id="loadButton" class="secondary">Download Bad Apple</button><button id="startButton" disabled>Start animation</button>
+<button id="pauseButton" class="secondary" disabled>Pause</button><button id="recordButton" class="secondary" disabled>Record video</button>
 <button id="restartButton" class="secondary" disabled>Restart</button>
 </div>
 </div>
-<video id="reference" muted playsinline></video>
+<video id="reference" muted playsinline preload="auto"></video>
 </div>
-
 <script>
 const $=id=>document.getElementById(id);
-const canvas=$("screen");
-const ctx=canvas.getContext("2d",{alpha:false});
+const canvas=$("screen"),ctx=canvas.getContext("2d",{alpha:false});
 const reference=$("reference");
+const VIDEO_URL="https://raw.githubusercontent.com/Felixoofed/badapple-frames/main/badapple.mp4";
+const SOURCE_FPS=30,RENDER_FPS=120;
+let GRID_W=160,GRID_H=120,particles=[];
+let imageLoaded=false,videoLoaded=false,framesReady=false;
+let running=false,paused=false,recording=false,recorder=null,recordedChunks=[];
+let animationId=null,lastFrame=-1,lastFpsTime=performance.now(),fpsFrames=0;
+let frameMasks=[],totalFrames=0,playStart=0,pausedAt=0,elapsedBeforePause=0;
+let particleX,particleY;
 
-let GRID_W=160,GRID_H=120;
-let particles=[],targets=[];
-let imageLoaded=false,videoLoaded=false;
-let running=false,paused=false,recording=false;
-let recorder=null,recordedChunks=[];
-let animationId=null,lastFrame=-1;
-let lastFpsTime=performance.now(),fpsFrames=0;
-let jumpCounter=0;
-
-function status(text){$("status").textContent=text}
-function message(text){$("message").textContent=text}
-
+function status(t){$("status").textContent=t}
+function message(t){$("message").textContent=t}
 $("resolution").oninput=e=>$("resolutionValue").textContent=e.target.value;
 $("speed").oninput=e=>$("speedValue").textContent=e.target.value;
 $("size").oninput=e=>$("sizeValue").textContent=e.target.value;
 
-const VIDEO_URL="https://raw.githubusercontent.com/Felixoofed/badapple-frames/main/badapple.mp4";
-
 async function loadVideo(){
-if(videoLoaded)return true;
-status("Downloading");
-message("Downloading Bad Apple reference video...");
-try{
-const response=await fetch(VIDEO_URL);
-if(!response.ok)throw new Error("HTTP "+response.status);
-const blob=await response.blob();
-reference.src=URL.createObjectURL(blob);
-await new Promise((resolve,reject)=>{
-reference.onloadedmetadata=resolve;
-reference.onerror=reject;
-});
-videoLoaded=true;
-$("startButton").disabled=!imageLoaded;
-$("loadButton").disabled=true;
-status("Reference ready");
-message("Bad Apple loaded: "+reference.duration.toFixed(2)+" seconds");
-return true;
-}catch(error){
-status("Download failed");
-message("Could not download video: "+error.message);
-return false;
+ if(videoLoaded)return true;
+ status("Downloading");message("Downloading the reference video...");
+ try{
+  const response=await fetch(VIDEO_URL);
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const blob=await response.blob();reference.src=URL.createObjectURL(blob);
+  await new Promise((resolve,reject)=>{reference.onloadedmetadata=resolve;reference.onerror=reject;});
+  videoLoaded=true;$("loadButton").disabled=true;
+  message("Video downloaded ("+reference.duration.toFixed(2)+" seconds). Select a photograph to begin preloading.");
+  return true;
+ }catch(e){status("Download failed");message("Could not download video: "+e.message);return false;}
 }
-}
-
 $("loadButton").onclick=loadVideo;
 
 $("imageInput").onchange=async event=>{
-const file=event.target.files[0];
-if(!file)return;
-status("Loading photograph");
-try{
-const bitmap=await createImageBitmap(file);
-const resolution=Number($("resolution").value);
-const aspect=bitmap.height/bitmap.width;
-GRID_W=resolution;
-GRID_H=Math.max(1,Math.min(240,Math.round(resolution*aspect)));
-
-const source=document.createElement("canvas");
-source.width=GRID_W;
-source.height=GRID_H;
-const sourceCtx=source.getContext("2d",{willReadFrequently:true});
-sourceCtx.drawImage(bitmap,0,0,GRID_W,GRID_H);
-const imageData=sourceCtx.getImageData(0,0,GRID_W,GRID_H);
-createParticles(imageData);
-bitmap.close();
-
-imageLoaded=true;
-$("particleCount").textContent=particles.length.toLocaleString();
-$("startButton").disabled=false;
-status("Photograph ready");
-message(particles.length.toLocaleString()+" coloured particles created.");
-drawParticles();
-if(!videoLoaded)await loadVideo();
-$("startButton").disabled=!(imageLoaded&&videoLoaded);
-}catch(error){
-status("Image error");
-message(error.message);
-}
+ const file=event.target.files[0];if(!file)return;
+ try{
+  status("Loading photograph");const bitmap=await createImageBitmap(file);
+  const resolution=Number($("resolution").value),aspect=bitmap.height/bitmap.width;
+  GRID_W=resolution;GRID_H=Math.max(1,Math.min(240,Math.round(resolution*aspect)));
+  const source=document.createElement("canvas");source.width=GRID_W;source.height=GRID_H;
+  const sctx=source.getContext("2d",{willReadFrequently:true});sctx.drawImage(bitmap,0,0,GRID_W,GRID_H);
+  createParticles(sctx.getImageData(0,0,GRID_W,GRID_H));bitmap.close();
+  imageLoaded=true;$("particleCount").textContent=particles.length.toLocaleString();drawParticles();
+  if(!videoLoaded&&!await loadVideo())return;
+  await preloadAllFrames();
+ }catch(e){status("Image error");message(e.message);}
 };
 
 function createParticles(imageData){
-particles=[];
-const data=imageData.data;
-for(let i=0;i<GRID_W*GRID_H;i++){
-const x=i%GRID_W;
-const y=Math.floor(i/GRID_W);
-const offset=i*4;
-particles.push({
-x:Math.random()*GRID_W,
-y:Math.random()*GRID_H,
-tx:x,ty:y,
-color:[data[offset],data[offset+1],data[offset+2]]
-});
-}
-}
-
-function spreadBits(v){
-v=(v|(v<<8))&0x00FF00FF;
-v=(v|(v<<4))&0x0F0F0F0F;
-v=(v|(v<<2))&0x33333333;
-v=(v|(v<<1))&0x55555555;
-return v>>>0;
-}
-
-function morton(x,y){
-x=Math.max(0,Math.min(65535,Math.floor(x*65535/GRID_W)));
-y=Math.max(0,Math.min(65535,Math.floor(y*65535/GRID_H)));
-return(spreadBits(x)|(spreadBits(y)<<1))>>>0;
+ particles=[];const d=imageData.data;
+ for(let i=0;i<GRID_W*GRID_H;i++){
+  const o=i*4;particles.push({x:Math.random()*GRID_W,y:Math.random()*GRID_H,color:[d[o],d[o+1],d[o+2]]});
+ }
+ particleX=new Uint16Array(particles.length);particleY=new Uint16Array(particles.length);
 }
 
 const analysisCanvas=document.createElement("canvas");
+analysisCanvas.width=GRID_W;analysisCanvas.height=GRID_H;
 const analysisCtx=analysisCanvas.getContext("2d",{willReadFrequently:true});
-
-function extractTargets(){
-analysisCanvas.width=GRID_W;
-analysisCanvas.height=GRID_H;
-analysisCtx.drawImage(reference,0,0,GRID_W,GRID_H);
-const data=analysisCtx.getImageData(0,0,GRID_W,GRID_H).data;
-
-const brightnessMap=new Float32Array(GRID_W*GRID_H);
-let darkest=255;
-let brightest=0;
-let borderSum=0;
-let borderCount=0;
-
-// Find the darkest and brightest values in this frame.
-for(let y=0;y<GRID_H;y++){
-for(let x=0;x<GRID_W;x++){
-const i=(y*GRID_W+x)*4;
-const brightness=data[i]*.299+data[i+1]*.587+data[i+2]*.114;
-brightnessMap[y*GRID_W+x]=brightness;
-
-if(brightness<darkest)darkest=brightness;
-if(brightness>brightest)brightest=brightness;
-
-if(x===0||y===0||x===GRID_W-1||y===GRID_H-1){
-borderSum+=brightness;
-borderCount++;
+const pixelCount=()=>GRID_W*GRID_H;
+function makeFrameMask(){
+ analysisCtx.drawImage(reference,0,0,GRID_W,GRID_H);
+ const data=analysisCtx.getImageData(0,0,GRID_W,GRID_H).data;
+ let darkest=255,brightest=0,borderSum=0,borderCount=0;
+ const brightness=new Uint8Array(pixelCount());
+ for(let y=0;y<GRID_H;y++)for(let x=0;x<GRID_W;x++){
+  const i=(y*GRID_W+x)*4;
+  const v=Math.round(data[i]*.299+data[i+1]*.587+data[i+2]*.114);
+  brightness[y*GRID_W+x]=v;if(v<darkest)darkest=v;if(v>brightest)brightest=v;
+  if(x===0||y===0||x===GRID_W-1||y===GRID_H-1){borderSum+=v;borderCount++;}
+ }
+ const threshold=(darkest+brightest)/2;
+ const darkForeground=(borderSum/Math.max(1,borderCount))>threshold;
+ const mask=new Uint8Array(Math.ceil(pixelCount()/8));
+ for(let i=0;i<brightness.length;i++){
+  const dark=brightness[i]<threshold;
+  if(darkForeground?dark:!dark)mask[i>>3]|=1<<(i&7);
+ }
+ return mask;
 }
+function waitForVideoFrame(){
+ return new Promise((resolve,reject)=>{
+  let done=false;
+  const finish=()=>{if(done)return;done=true;clearTimeout(timer);resolve();};
+  const timer=setTimeout(finish,1500);
+  if(typeof reference.requestVideoFrameCallback==="function")reference.requestVideoFrameCallback(finish);
+  else reference.addEventListener("seeked",finish,{once:true});
+ });
 }
+async function seekFrame(index){
+ const t=Math.min(Math.max(0,index/SOURCE_FPS),Math.max(0,reference.duration-.001));
+ if(Math.abs(reference.currentTime-t)<.0005){await waitForVideoFrame();return;}
+ const seeked=new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(new Error("Video seek timed out at frame "+index)),8000);
+  reference.addEventListener("seeked",()=>{clearTimeout(timer);resolve();},{once:true});
+ });
+ reference.currentTime=t;await seeked;
+ if(typeof reference.requestVideoFrameCallback==="function")await waitForVideoFrame();
 }
-
-// The midpoint between the darkest black and brightest white in this frame.
-const threshold=(darkest+brightest)/2;
-const backgroundBrightness=borderCount?borderSum/borderCount:brightest;
-const darkForeground=backgroundBrightness>threshold;
-const candidates=[];
-
-for(let y=0;y<GRID_H;y++){
-for(let x=0;x<GRID_W;x++){
-const brightness=brightnessMap[y*GRID_W+x];
-const isDark=brightness<threshold;
-const isForeground=darkForeground?isDark:!isDark;
-if(isForeground)candidates.push([x,y]);
+async function preloadAllFrames(){
+ if(framesReady)return;
+ $("startButton").disabled=true;$("recordButton").disabled=true;
+ totalFrames=Math.max(1,Math.floor(reference.duration*SOURCE_FPS));
+ frameMasks=new Array(totalFrames);
+ status("Preloading animation");
+ message("Preloading all "+totalFrames.toLocaleString()+" frames. Keep this tab open; playback starts after preload completes.");
+ $("loaded").textContent="0 / "+totalFrames.toLocaleString();
+ reference.pause();
+ try{
+  for(let i=0;i<totalFrames;i++){
+   await seekFrame(i);
+   frameMasks[i]=makeFrameMask();
+   if(i%10===0||i===totalFrames-1){
+    const done=i+1;$("loaded").textContent=done.toLocaleString()+" / "+totalFrames.toLocaleString();
+    $("progressBar").style.width=(done/totalFrames*100)+"%";
+    message("Preloading frame "+done.toLocaleString()+" of "+totalFrames.toLocaleString()+" ("+Math.round(done/totalFrames*100)+"%)");
+    await new Promise(resolve=>setTimeout(resolve,0));
+   }
+  }
+  framesReady=true;reference.currentTime=0;lastFrame=-1;
+  $("startButton").disabled=false;$("recordButton").disabled=false;$("restartButton").disabled=false;
+  status("Ready · all frames cached");
+  message("All frames cached in memory. Playback uses instant particle jumps and a 120 FPS render loop. The source animation itself is 30 FPS.");
+  applyFrame(0);drawParticles();
+ }catch(e){status("Preload failed");message("Could not preload the animation: "+e.message);$("startButton").disabled=true;}
 }
+function applyFrame(frameIndex){
+ const mask=frameMasks[frameIndex];if(!mask)return;
+ let count=0;const indices=new Uint16Array(particles.length);
+ for(let i=0;i<pixelCount();i++)if(mask[i>>3]&(1<<(i&7)))indices[count++]=i;
+ if(count===0){for(let i=0;i<pixelCount();i++)indices[i]=i;count=pixelCount();}
+ for(let i=0;i<particles.length;i++){
+  const pick=indices[Math.min(count-1,Math.floor((i+.5)*count/particles.length))];
+  particleX[i]=pick%GRID_W;particleY[i]=Math.floor(pick/GRID_W);
+ }
+ for(let i=0;i<particles.length;i++){particles[i].x=particleX[i];particles[i].y=particleY[i];}
+ lastFrame=frameIndex;$("frame").textContent=frameIndex;
+ $("progressBar").style.width=(frameIndex/Math.max(1,totalFrames-1)*100)+"%";
 }
-
-if(!candidates.length){
-for(let y=0;y<GRID_H;y++){
-for(let x=0;x<GRID_W;x++)candidates.push([x,y]);
-}
-}
-
-const count=particles.length;
-const result=new Array(count);
-
-for(let i=0;i<count;i++){
-const index=Math.min(candidates.length-1,Math.floor((i+.5)*candidates.length/count));
-const point=candidates[index];
-result[i]={x:point[0],y:point[1]};
-}
-return result;
-}
-
-function matchParticles(newTargets){
-const count=particles.length;
-const particleOrder=Array.from({length:count},(_,i)=>i);
-const targetOrder=Array.from({length:count},(_,i)=>i);
-
-const particleKeys=new Uint32Array(count);
-const targetKeys=new Uint32Array(count);
-
-for(let i=0;i<count;i++){
-particleKeys[i]=morton(particles[i].x,particles[i].y);
-targetKeys[i]=morton(newTargets[i].x,newTargets[i].y);
-}
-
-particleOrder.sort((a,b)=>particleKeys[a]-particleKeys[b]);
-targetOrder.sort((a,b)=>targetKeys[a]-targetKeys[b]);
-
-for(let i=0;i<count;i++){
-const particle=particles[particleOrder[i]];
-const target=newTargets[targetOrder[i]];
-particle.tx=target.x;
-particle.ty=target.y;
-}
-}
-
-function updateTargetFrame(){
-const frameNumber=Math.floor(reference.currentTime*30);
-if(frameNumber===lastFrame)return;
-lastFrame=frameNumber;
-targets=extractTargets();
-matchParticles(targets);
-$("frame").textContent=frameNumber;
-$("progressBar").style.width=Math.min(100,reference.currentTime/reference.duration*100)+"%";
-}
-
 function drawParticles(){
-ctx.fillStyle="#000";
-ctx.fillRect(0,0,canvas.width,canvas.height);
-const scaleX=canvas.width/GRID_W;
-const scaleY=canvas.height/GRID_H;
-const size=Number($("size").value);
-for(const p of particles){
-ctx.fillStyle=`rgb(${p.color[0]},${p.color[1]},${p.color[2]})`;
-ctx.fillRect(p.x*scaleX,p.y*scaleY,size*scaleX/2,size*scaleY/2);
+ ctx.fillStyle="#000";ctx.fillRect(0,0,canvas.width,canvas.height);
+ const sx=canvas.width/GRID_W,sy=canvas.height/GRID_H,size=Number($("size").value);
+ for(const p of particles){ctx.fillStyle="rgb("+p.color[0]+","+p.color[1]+","+p.color[2]+")";ctx.fillRect(p.x*sx,p.y*sy,size*sx/2,size*sy/2);}
 }
+function renderLoop(){
+ if(!running||paused)return;
+ const elapsed=elapsedBeforePause+(performance.now()-playStart);
+ const frameIndex=Math.min(totalFrames-1,Math.floor(elapsed*SOURCE_FPS/1000));
+ if(frameIndex!==lastFrame)applyFrame(frameIndex);
+ drawParticles();
+ fpsFrames++;const now=performance.now();
+ if(now-lastFpsTime>=500){$("fps").textContent=Math.round(fpsFrames*1000/(now-lastFpsTime));fpsFrames=0;lastFpsTime=now;}
+ if(frameIndex>=totalFrames-1){running=false;cancelAnimationFrame(animationId);$("startButton").disabled=false;$("pauseButton").disabled=true;status("Animation complete");if(recording)stopRecording();return;}
+ animationId=requestAnimationFrame(renderLoop);
 }
-
-function animate(){
-if(!running||paused)return;
-animationId=requestAnimationFrame(animate);
-updateTargetFrame();
-
-const jumpFrequency=Number($("speed").value);
-
-// Higher frequency = more frequent instant jumps.
-// No interpolation or easing is used.
-const jumpInterval=Math.max(1,Math.round(20*(1-jumpFrequency)));
-
-jumpCounter++;
-
-if(jumpCounter>=jumpInterval){
-jumpCounter=0;
-
-for(const p of particles){
-p.x=p.tx;
-p.y=p.ty;
-}
-}
-
-drawParticles();
-
-fpsFrames++;
-const now=performance.now();
-if(now-lastFpsTime>=1000){
-$("fps").textContent=fpsFrames;
-fpsFrames=0;
-lastFpsTime=now;
-}
-
-if(reference.ended){
-running=false;
-$("startButton").disabled=false;
-$("pauseButton").disabled=true;
-status("Animation complete");
-if(recording)stopRecording();
-}
-}
-
-$("startButton").onclick=async()=>{
-if(!imageLoaded||!videoLoaded||running)return;
-reference.currentTime=0;
-lastFrame=-1;
-jumpCounter=0;
-updateTargetFrame();
-running=true;
-paused=false;
-$("startButton").disabled=true;
-$("pauseButton").disabled=false;
-$("restartButton").disabled=false;
-$("recordButton").disabled=false;
-status("Playing Bad Apple");
-try{
-await reference.play();
-animate();
-}catch(error){
-running=false;
-status("Playback error");
-message(error.message);
-}
+$("startButton").onclick=()=>{
+ if(!framesReady||running)return;
+ if(lastFrame>=totalFrames-1){elapsedBeforePause=0;lastFrame=-1;}
+ playStart=performance.now();running=true;paused=false;
+ $("startButton").disabled=true;$("pauseButton").disabled=false;$("pauseButton").textContent="Pause";
+ $("restartButton").disabled=false;status("Playing · 120 FPS render target");lastFpsTime=performance.now();fpsFrames=0;
+ renderLoop();
 };
-
 $("pauseButton").onclick=()=>{
-if(!running)return;
-if(!paused){
-paused=true;
-reference.pause();
-cancelAnimationFrame(animationId);
-$("pauseButton").textContent="Resume";
-status("Paused");
-}else{
-paused=false;
-reference.play();
-$("pauseButton").textContent="Pause";
-status("Playing");
-animate();
-}
+ if(!running)return;
+ if(!paused){paused=true;elapsedBeforePause+=performance.now()-playStart;cancelAnimationFrame(animationId);$("pauseButton").textContent="Resume";status("Paused");}
+ else{paused=false;playStart=performance.now();$("pauseButton").textContent="Pause";status("Playing · 120 FPS render target");renderLoop();}
 };
-
 $("restartButton").onclick=()=>{
-running=false;
-paused=false;
-cancelAnimationFrame(animationId);
-reference.pause();
-reference.currentTime=0;
-lastFrame=-1;
-jumpCounter=0;
-for(const p of particles){
-p.x=Math.random()*GRID_W;
-p.y=Math.random()*GRID_H;
-}
-targets=[];
-drawParticles();
-$("startButton").disabled=false;
-$("pauseButton").disabled=true;
-status("Ready");
+ running=false;paused=false;cancelAnimationFrame(animationId);elapsedBeforePause=0;lastFrame=-1;
+ for(const p of particles){p.x=Math.random()*GRID_W;p.y=Math.random()*GRID_H;}
+ if(framesReady)applyFrame(0);drawParticles();
+ $("startButton").disabled=!framesReady;$("pauseButton").disabled=true;$("pauseButton").textContent="Pause";status(framesReady?"Ready":"Not preloaded");
 };
-
 $("recordButton").onclick=()=>{
-if(recording){stopRecording();return}
-if(!canvas.captureStream||typeof MediaRecorder==="undefined"){
-message("Your browser does not support video recording.");
-return;
-}
-const stream=canvas.captureStream(30);
-const mimeTypes=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
-const mimeType=mimeTypes.find(type=>MediaRecorder.isTypeSupported(type));
-if(!mimeType){message("No supported recording format found.");return}
-
-recordedChunks=[];
-recorder=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:8000000});
-recorder.ondataavailable=event=>{
-if(event.data.size>0)recordedChunks.push(event.data);
+ if(recording){stopRecording();return;}
+ if(!canvas.captureStream||typeof MediaRecorder==="undefined"){message("This browser does not support video recording.");return;}
+ const stream=canvas.captureStream(RENDER_FPS);
+ const types=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+ const mimeType=types.find(t=>MediaRecorder.isTypeSupported(t));
+ if(!mimeType){message("No supported recording format found.");return;}
+ recordedChunks=[];recorder=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:12000000});
+ recorder.ondataavailable=e=>{if(e.data.size)recordedChunks.push(e.data);};
+ recorder.onstop=()=>{
+  const blob=new Blob(recordedChunks,{type:mimeType}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="bad_apple_particles.webm";a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  message("Recording exported: bad_apple_particles.webm");
+ };
+ recorder.start(1000);recording=true;$("recordButton").textContent="Stop recording";message("Recording canvas at a 120 FPS capture target.");
 };
-recorder.onstop=()=>{
-const blob=new Blob(recordedChunks,{type:mimeType});
-const url=URL.createObjectURL(blob);
-const a=document.createElement("a");
-a.href=url;
-a.download="bad_apple_particles.webm";
-a.click();
-setTimeout(()=>URL.revokeObjectURL(url),10000);
-message("Recording exported: bad_apple_particles.webm");
-};
-recorder.start(1000);
-recording=true;
-$("recordButton").textContent="Stop recording";
-message("Recording particle animation...");
-};
-
-function stopRecording(){
-if(!recording||!recorder)return;
-recording=false;
-recorder.stop();
-$("recordButton").textContent="Record video";
-}
-
-ctx.fillStyle="#000";
-ctx.fillRect(0,0,canvas.width,canvas.height);
-status("Waiting for image");
+function stopRecording(){if(!recording||!recorder)return;recording=false;recorder.stop();$("recordButton").textContent="Record video";}
+ctx.fillStyle="#000";ctx.fillRect(0,0,canvas.width,canvas.height);status("Waiting for image");
 </script>
 </body>
 </html>
