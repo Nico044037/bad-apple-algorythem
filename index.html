@@ -40,7 +40,7 @@ button:hover{background:#c04cbd}button:disabled{opacity:.35;cursor:not-allowed}b
 <div><label>Particle size <span class="value" id="sizeValue">2</span></label><input id="size" type="range" min="1" max="5" value="2"></div>
 </div>
 <div class="actions">
-<button id="loadButton" class="secondary">Download Bad Apple</button><button id="startButton" disabled>Start animation</button>
+<button id="downloadMp4Button" class="secondary">Download MP4</button><button id="loadButton" class="secondary">Download Bad Apple</button><button id="startButton" disabled>Start animation</button>
 <button id="pauseButton" class="secondary" disabled>Pause</button><button id="recordButton" class="secondary" disabled>Record video</button>
 <button id="restartButton" class="secondary" disabled>Restart</button>
 </div>
@@ -79,6 +79,43 @@ async function loadVideo(){
   return true;
  }catch(e){status("Download failed");message("Could not download video: "+e.message);return false;}
 }
+
+async function downloadOriginalMp4(){
+ const button=$("downloadMp4Button");
+ if(button.disabled)return;
+ button.disabled=true;button.textContent="Loading MP4...";
+ status("Downloading MP4");message("Loading the complete MP4 in the background. You do not need to play or watch it.");
+ try{
+  const response=await fetch(VIDEO_URL);
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  let blob;
+  const total=Number(response.headers.get("content-length"))||0;
+  if(response.body&&response.body.getReader){
+   const reader=response.body.getReader(),chunks=[];let received=0;
+   while(true){
+    const {done,value}=await reader.read();if(done)break;
+    chunks.push(value);received+=value.length;
+    const mb=(received/1048576).toFixed(1);
+    const totalText=total?(total/1048576).toFixed(1)+" MB":"unknown size";
+    message("Downloading MP4: "+mb+" MB / "+totalText+(total?" ("+Math.round(received/total*100)+"%)":""));
+   }
+   blob=new Blob(chunks,{type:"video/mp4"});
+  }else{
+   blob=await response.blob();
+  }
+  if(!blob.size)throw new Error("The downloaded file was empty.");
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="bad_apple.mp4";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  status("MP4 downloaded");message("Complete MP4 saved as bad_apple.mp4 ("+(blob.size/1048576).toFixed(1)+" MB). It was downloaded without playing.");
+ }catch(e){
+  status("MP4 download failed");message("Could not download the MP4: "+e.message);
+ }finally{
+  button.disabled=false;button.textContent="Download MP4";
+ }
+}
+$("downloadMp4Button").onclick=downloadOriginalMp4;
+
 $("loadButton").onclick=loadVideo;
 
 $("imageInput").onchange=async event=>{
