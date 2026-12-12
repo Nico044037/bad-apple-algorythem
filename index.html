@@ -45,7 +45,7 @@ button:hover{background:#c04cbd}button:disabled{opacity:.35;cursor:not-allowed}b
 <button id="restartButton" class="secondary" disabled>Restart</button>
 </div>
 </div>
-<video id="reference" muted playsinline preload="auto"></video>
+<video id="reference" muted playsinline preload="auto" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -128,51 +128,62 @@ function makeFrameMask(){
  }
  return mask;
 }
-function waitForVideoFrame(){
- return new Promise((resolve,reject)=>{
-  let done=false;
-  const finish=()=>{if(done)return;done=true;clearTimeout(timer);resolve();};
-  const timer=setTimeout(finish,1500);
-  if(typeof reference.requestVideoFrameCallback==="function")reference.requestVideoFrameCallback(finish);
-  else reference.addEventListener("seeked",finish,{once:true});
- });
-}
-async function seekFrame(index){
- const t=Math.min(Math.max(0,index/SOURCE_FPS),Math.max(0,reference.duration-.001));
- if(Math.abs(reference.currentTime-t)<.0005){await waitForVideoFrame();return;}
- const seeked=new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>reject(new Error("Video seek timed out at frame "+index)),8000);
-  reference.addEventListener("seeked",()=>{clearTimeout(timer);resolve();},{once:true});
- });
- reference.currentTime=t;await seeked;
- if(typeof reference.requestVideoFrameCallback==="function")await waitForVideoFrame();
-}
 async function preloadAllFrames(){
  if(framesReady)return;
  $("startButton").disabled=true;$("recordButton").disabled=true;
  totalFrames=Math.max(1,Math.floor(reference.duration*SOURCE_FPS));
  frameMasks=new Array(totalFrames);
- status("Preloading animation");
- message("Preloading all "+totalFrames.toLocaleString()+" frames. Keep this tab open; playback starts after preload completes.");
+ status("Fast preloading");
+ message("Decoding the video sequentially at 2× speed. This avoids thousands of slow individual seeks.");
  $("loaded").textContent="0 / "+totalFrames.toLocaleString();
- reference.pause();
+ reference.pause();reference.playbackRate=2;reference.currentTime=0;
+ let captured=0,lastCaptured=-1,ended=false,callbackId=null;
+ const finishEnded=()=>{ended=true;};
+ reference.addEventListener("ended",finishEnded,{once:true});
  try{
-  for(let i=0;i<totalFrames;i++){
-   await seekFrame(i);
-   frameMasks[i]=makeFrameMask();
-   if(i%10===0||i===totalFrames-1){
-    const done=i+1;$("loaded").textContent=done.toLocaleString()+" / "+totalFrames.toLocaleString();
-    $("progressBar").style.width=(done/totalFrames*100)+"%";
-    message("Preloading frame "+done.toLocaleString()+" of "+totalFrames.toLocaleString()+" ("+Math.round(done/totalFrames*100)+"%)");
-    await new Promise(resolve=>setTimeout(resolve,0));
-   }
+  if(typeof reference.requestVideoFrameCallback!=="function"){
+   throw new Error("Your browser does not support fast video-frame decoding. Please use Chrome or Edge.");
   }
-  framesReady=true;reference.currentTime=0;lastFrame=-1;
+  await new Promise(async(resolve,reject)=>{
+   let settled=false;
+   const timeout=setTimeout(()=>{if(!settled){settled=true;reject(new Error("Fast preload timed out."));}},Math.max(60000,reference.duration*1500));
+   const finish=()=>{if(settled)return;settled=true;clearTimeout(timeout);resolve();};
+   const onFrame=(now,metadata)=>{
+    if(settled)return;
+    const frameIndex=Math.min(totalFrames-1,Math.max(0,Math.floor(metadata.mediaTime*SOURCE_FPS+0.0001)));
+    if(frameIndex>lastCaptured){
+     const mask=makeFrameMask();
+     // If the display skips a source frame, reuse the most recent decoded frame
+     // rather than stalling playback to seek backwards and decode it.
+     for(let i=lastCaptured+1;i<=frameIndex;i++)frameMasks[i]=mask;
+     lastCaptured=frameIndex;captured=frameIndex+1;
+     $("loaded").textContent=captured.toLocaleString()+" / "+totalFrames.toLocaleString();
+     $("progressBar").style.width=(captured/totalFrames*100)+"%";
+     if(captured%90===0||captured===totalFrames){
+      message("Fast preload: "+captured.toLocaleString()+" / "+totalFrames.toLocaleString()+" frames ("+Math.round(captured/totalFrames*100)+"%)");
+     }
+    }
+    if(!ended)callbackId=reference.requestVideoFrameCallback(onFrame);
+   };
+   callbackId=reference.requestVideoFrameCallback(onFrame);
+   reference.onended=()=>{ended=true;finish();};
+   try{await reference.play();}catch(e){clearTimeout(timeout);reject(e);}
+  });
+  // Fill any tail frames that were not presented before the ended event.
+  const fallback=frameMasks[Math.max(0,lastCaptured)]||makeFrameMask();
+  for(let i=0;i<totalFrames;i++)if(!frameMasks[i])frameMasks[i]=fallback;
+  framesReady=true;reference.pause();reference.playbackRate=1;reference.currentTime=0;lastFrame=-1;
   $("startButton").disabled=false;$("recordButton").disabled=false;$("restartButton").disabled=false;
+  $("loaded").textContent=totalFrames.toLocaleString()+" / "+totalFrames.toLocaleString();
+  $("progressBar").style.width="100%";
   status("Ready · all frames cached");
-  message("All frames cached in memory. Playback uses instant particle jumps and a 120 FPS render loop. The source animation itself is 30 FPS.");
+  message("Preload complete. Frames were decoded sequentially at 2× speed; playback is independent of the video element.");
   applyFrame(0);drawParticles();
- }catch(e){status("Preload failed");message("Could not preload the animation: "+e.message);$("startButton").disabled=true;}
+ }catch(e){
+  reference.pause();reference.playbackRate=1;
+  status("Preload failed");message("Could not preload the animation: "+e.message);
+  $("startButton").disabled=true;
+ }
 }
 function applyFrame(frameIndex){
  const mask=frameMasks[frameIndex];if(!mask)return;
