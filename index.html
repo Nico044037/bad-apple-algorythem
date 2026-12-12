@@ -209,31 +209,48 @@ analysisCanvas.height=GRID_H;
 analysisCtx.drawImage(reference,0,0,GRID_W,GRID_H);
 const data=analysisCtx.getImageData(0,0,GRID_W,GRID_H).data;
 
-let borderSum=0,borderCount=0;
-function sample(x,y){
-const i=(y*GRID_W+x)*4;
-borderSum+=data[i]*.299+data[i+1]*.587+data[i+2]*.114;
-borderCount++;
-}
-for(let x=0;x<GRID_W;x++){sample(x,0);sample(x,GRID_H-1)}
-for(let y=1;y<GRID_H-1;y++){sample(0,y);sample(GRID_W-1,y)}
+const brightnessMap=new Float32Array(GRID_W*GRID_H);
+let darkest=255;
+let brightest=0;
+let borderSum=0;
+let borderCount=0;
 
-const darkForeground=borderSum/borderCount>127;
-const candidates=[];
-
+// Find the darkest and brightest values in this frame.
 for(let y=0;y<GRID_H;y++){
 for(let x=0;x<GRID_W;x++){
 const i=(y*GRID_W+x)*4;
 const brightness=data[i]*.299+data[i+1]*.587+data[i+2]*.114;
-const foreground=darkForeground?brightness<127:brightness>=127;
-if(foreground)candidates.push([x,y]);
+brightnessMap[y*GRID_W+x]=brightness;
+
+if(brightness<darkest)darkest=brightness;
+if(brightness>brightest)brightest=brightness;
+
+if(x===0||y===0||x===GRID_W-1||y===GRID_H-1){
+borderSum+=brightness;
+borderCount++;
+}
+}
+}
+
+// The midpoint between the darkest black and brightest white in this frame.
+const threshold=(darkest+brightest)/2;
+const backgroundBrightness=borderCount?borderSum/borderCount:brightest;
+const darkForeground=backgroundBrightness>threshold;
+const candidates=[];
+
+for(let y=0;y<GRID_H;y++){
+for(let x=0;x<GRID_W;x++){
+const brightness=brightnessMap[y*GRID_W+x];
+const isDark=brightness<threshold;
+const isForeground=darkForeground?isDark:!isDark;
+if(isForeground)candidates.push([x,y]);
 }
 }
 
 if(!candidates.length){
-for(let y=0;y<GRID_H;y++)
-for(let x=0;x<GRID_W;x++)
-candidates.push([x,y]);
+for(let y=0;y<GRID_H;y++){
+for(let x=0;x<GRID_W;x++)candidates.push([x,y]);
+}
 }
 
 const count=particles.length;
@@ -242,7 +259,7 @@ const result=new Array(count);
 for(let i=0;i<count;i++){
 const index=Math.min(candidates.length-1,Math.floor((i+.5)*candidates.length/count));
 const point=candidates[index];
-result[i]={x:point[0]+(Math.random()-.5)*.4,y:point[1]+(Math.random()-.5)*.4};
+result[i]={x:point[0],y:point[1]};
 }
 return result;
 }
