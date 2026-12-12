@@ -124,6 +124,9 @@ $("imageInput").onchange=async event=>{
   status("Loading photograph");const bitmap=await createImageBitmap(file);
   const resolution=Number($("resolution").value),aspect=bitmap.height/bitmap.width;
   GRID_W=resolution;GRID_H=Math.max(1,Math.min(240,Math.round(resolution*aspect)));
+  // Keep the video-analysis canvas in sync with the selected image aspect ratio.
+  // Otherwise tall images are analyzed using the old 160x120 buffer and can appear cropped.
+  analysisCanvas.width=GRID_W;analysisCanvas.height=GRID_H;
   const source=document.createElement("canvas");source.width=GRID_W;source.height=GRID_H;
   const sctx=source.getContext("2d",{willReadFrequently:true});sctx.drawImage(bitmap,0,0,GRID_W,GRID_H);
   createParticles(sctx.getImageData(0,0,GRID_W,GRID_H));bitmap.close();
